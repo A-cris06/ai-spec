@@ -68,6 +68,63 @@ Se recrean localmente con `setup.ps1` / `setup.sh` cada vez que alguien clona.
 
 ---
 
+## Cómo se crean los enlaces
+
+El script intenta crear un **symlink** primero. Si no tiene permisos, cae a un **hardlink** como alternativa.
+
+### Symlink (preferido)
+
+Apunta al fichero original. Si mueves `context.md`, el enlace se rompe.  
+Requiere **Modo Desarrollador** o permisos de administrador en Windows.
+
+```powershell
+# Windows — PowerShell (admin o modo desarrollador activo)
+New-Item -ItemType SymbolicLink -Path "CLAUDE.md" -Target "context.md"
+New-Item -ItemType SymbolicLink -Path ".github\copilot-instructions.md" -Target "..\context.md"
+```
+
+```bash
+# Linux / Mac
+ln -s context.md CLAUDE.md
+ln -s ../context.md .github/copilot-instructions.md
+```
+
+### Hardlink (fallback en Windows)
+
+Copia el inodo del fichero — ambos nombres apuntan al mismo contenido en disco.  
+No requiere permisos especiales, pero debe estar en el mismo volumen.
+
+```cmd
+mklink /H CLAUDE.md context.md
+mklink /H .github\copilot-instructions.md ..\context.md
+```
+
+### Verificar el enlace
+
+```powershell
+# Windows — muestra el destino si es symlink
+Get-Item CLAUDE.md | Select-Object -ExpandProperty Target
+
+# Si es hardlink, el Target estará vacío pero el contenido será idéntico
+Get-Item CLAUDE.md | Select-Object Name, LinkType
+```
+
+```bash
+# Linux / Mac
+ls -la CLAUDE.md
+```
+
+### Limitaciones conocidas
+
+| Situación | Impacto | Solución |
+|-----------|---------|----------|
+| Windows sin modo desarrollador | No se puede crear symlink | El script crea hardlink automáticamente |
+| Git en Windows sin `core.symlinks=true` | Los symlinks se commitean como texto plano | `git config core.symlinks true` antes de clonar |
+| CI/CD en Windows runners | Los symlinks pueden no resolverse | Añadir un step que ejecute `setup.ps1` |
+| Copilot en VS Code con workspace limitado | Puede no seguir symlinks fuera del workspace | Añadir `ai-spec` como carpeta adicional al workspace |
+
+---
+
 ## Recursos del repositorio
 
 | Fichero | Descripción |
